@@ -32,6 +32,11 @@ func main() {
 		Currency:    "UGX",
 		PhoneNumber: "0772123456",
 		Description: "Order #1042",
+
+		// Optional. Leave it zero and DGateway routes by currency, trying
+		// Iotec then Relworx so a dead line fails over. Set it to pin one.
+		// See "Choosing a provider" below.
+		Provider: dgateway.ProviderIotec,
 	})
 	if err != nil {
 		log.Fatal(err)
@@ -215,4 +220,4 @@ monorepo, which is the source of truth — pull requests opened here cannot be
 merged. Please [open an issue](https://github.com/MUKE-coder/dgateway-go/issues) instead
 and the change will be made upstream, then mirrored back on the next release.
 
-Cut from monorepo commit `db6f930d7a30444cf54806a88c539fe5591881a2`.
+Cut from monorepo commit `1163f37a39620fb0e779424814697823386458d8`.
