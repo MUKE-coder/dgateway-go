@@ -220,4 +220,4 @@ monorepo, which is the source of truth — pull requests opened here cannot be
 merged. Please [open an issue](https://github.com/MUKE-coder/dgateway-go/issues) instead
 and the change will be made upstream, then mirrored back on the next release.
 
-Cut from monorepo commit `1163f37a39620fb0e779424814697823386458d8`.
+Cut from monorepo commit `d185c4c80e2f1818ad45952a53dd19134021e45c`.
