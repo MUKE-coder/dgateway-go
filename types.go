@@ -296,3 +296,50 @@ func parseError(body []byte, status int) *Error {
 	}
 	return &Error{Code: "HTTP_ERROR", Message: fmt.Sprintf("status %d: %s", status, msg), StatusCode: status}
 }
+
+// SubscriptionCharge is what charging a cycle returns.
+//
+// A mobile-money charge comes back "pending" — the customer still has to
+// approve the prompt, and the result arrives at your webhook. A card charge
+// is settled by the time this returns, or declined.
+type SubscriptionCharge struct {
+	Reference       string  `json:"reference"`
+	Provider        string  `json:"provider"`
+	Status          string  `json:"status"`
+	Amount          float64 `json:"amount"`
+	Currency        string  `json:"currency"`
+	SubscriptionRef string  `json:"subscription_ref"`
+	CycleNumber     int     `json:"cycle_number"`
+
+	// OffSession is true when the card was debited with nobody present.
+	OffSession bool `json:"off_session,omitempty"`
+	// RequiresAction means the bank wants the cardholder to authenticate.
+	// Retrying off-session declines identically every time; the only cure
+	// is asking the customer to re-enter the card.
+	RequiresAction  bool   `json:"requires_action,omitempty"`
+	NextStep        string `json:"next_step,omitempty"`
+	DeclineCode     string `json:"decline_code,omitempty"`
+	ProviderMessage string `json:"provider_message,omitempty"`
+
+	// Stripe one-off card payments only.
+	ClientSecret         string `json:"client_secret,omitempty"`
+	StripePublishableKey string `json:"stripe_publishable_key,omitempty"`
+}
+
+// CardSetup is returned by SetupSubscriptionCard. Hand ClientSecret and
+// StripePublishableKey to Stripe Elements in the browser.
+type CardSetup struct {
+	ClientSecret         string `json:"client_secret"`
+	SetupIntentID        string `json:"setup_intent_id"`
+	StripePublishableKey string `json:"stripe_publishable_key"`
+	SubscriptionRef      string `json:"subscription_ref"`
+	CustomerEmail        string `json:"customer_email,omitempty"`
+}
+
+// CardSetupResult reports how a subscription is billed after a card change.
+type CardSetupResult struct {
+	SubscriptionRef   string `json:"subscription_ref"`
+	PaymentMethodType string `json:"payment_method_type"`
+	// AutoRenews is true once a card is stored: later cycles bill themselves.
+	AutoRenews bool `json:"auto_renews"`
+}

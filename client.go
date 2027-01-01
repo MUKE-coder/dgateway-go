@@ -296,14 +296,61 @@ func (c *Client) subscriptionAction(ctx context.Context, id int64, action string
 
 // ChargeSubscription bills a cycle now — for example to retry a renewal
 // that failed because the customer had no balance.
-func (c *Client) ChargeSubscription(ctx context.Context, id int64, phoneNumber, provider string) (*Transaction, error) {
-	body := map[string]string{"phone_number": phoneNumber}
+//
+// phoneNumber is required for mobile money, because MTN and Airtel will not
+// debit anyone who has not just approved a prompt. Pass "" for a card-backed
+// subscription: the stored card is charged off-session and no phone is
+// involved at all.
+func (c *Client) ChargeSubscription(ctx context.Context, id int64, phoneNumber, provider string) (*SubscriptionCharge, error) {
+	body := map[string]string{}
+	if phoneNumber != "" {
+		body["phone_number"] = phoneNumber
+	}
 	if provider != "" {
 		body["provider"] = provider
 	}
-	var txn Transaction
-	err := c.do(ctx, http.MethodPost, fmt.Sprintf("/v1/subscriptions/%d/charge", id), body, nil, &txn)
-	return &txn, err
+	var charge SubscriptionCharge
+	err := c.do(ctx, http.MethodPost, fmt.Sprintf("/v1/subscriptions/%d/charge", id), body, nil, &charge)
+	return &charge, err
+}
+
+// SetupSubscriptionCard opens a Stripe SetupIntent so a customer can store
+// a card that later cycles are billed against automatically.
+//
+// Mobile money cannot do this — every debit needs the customer to approve a
+// prompt, so those subscriptions stay notify-and-wait. Saving a card here
+// switches the subscription to charging itself each cycle.
+//
+// Three steps, because the card never touches your server:
+//
+//  1. SetupSubscriptionCard → ClientSecret
+//  2. the customer enters the card into Stripe Elements in the browser
+//  3. ConfirmSubscriptionCard with the setup intent id
+//
+// Step 3 is not a formality: the server reads the payment method back from
+// Stripe rather than trusting what the browser reports, so a client cannot
+// attach a card that is not theirs.
+func (c *Client) SetupSubscriptionCard(ctx context.Context, id int64) (*CardSetup, error) {
+	var out CardSetup
+	err := c.do(ctx, http.MethodPost, fmt.Sprintf("/v1/subscriptions/%d/card-setup", id), nil, nil, &out)
+	return &out, err
+}
+
+// ConfirmSubscriptionCard stores the card the customer just entered and
+// turns on automatic billing.
+func (c *Client) ConfirmSubscriptionCard(ctx context.Context, id int64, setupIntentID string) (*CardSetupResult, error) {
+	var out CardSetupResult
+	body := map[string]string{"setup_intent_id": setupIntentID}
+	err := c.do(ctx, http.MethodPost, fmt.Sprintf("/v1/subscriptions/%d/card-setup/confirm", id), body, nil, &out)
+	return &out, err
+}
+
+// RemoveSubscriptionCard drops the stored card. The subscription goes back
+// to needing the customer to approve each payment.
+func (c *Client) RemoveSubscriptionCard(ctx context.Context, id int64) (*CardSetupResult, error) {
+	var out CardSetupResult
+	err := c.do(ctx, http.MethodDelete, fmt.Sprintf("/v1/subscriptions/%d/card", id), nil, nil, &out)
+	return &out, err
 }
 
 // ── Transport ───────────────────────────────────────────────────────────
